@@ -1,0 +1,18 @@
+{
+	"manifest_version": 2,
+	"name": "PixivのシェアボタンにMisskeyを追加するやつ",
+	"version": "1.0",
+
+	"description": "読んで字のごとく。",
+
+	"icons": {
+		"48": "48.png"
+	},
+
+	"content_scripts": [
+		{
+			"matches": ["https://www.pixiv.net/*"],
+			"js": ["main.js"]
+		}
+	]
+}
