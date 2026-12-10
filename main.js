@@ -45,10 +45,22 @@ function stop_menu_observer() {
 	}
 }
 
+function misskey_share_url() {
+	return `https://misskey-hub.net/ja/share/?text=${encodeURIComponent(share_text)}&visibility=public&localOnly=0&manualInstance=${INSTANCE}`;
+}
+
 //既存のX(Twitter)シェア項目を複製してMisskey用に書き換える。
 //クラス名を決め打ちしないので、Pixiv側のビルドでハッシュが変わっても壊れない。
 function add_misskey_item() {
-	if (document.querySelector("[data-misskey-share-item]") != null) return;
+	//既にある場合は、作品が変わっていたらリンク先だけ新しい共有文に合わせる
+	const existing = document.querySelector("[data-misskey-share-item]");
+	if (existing != null) {
+		const existing_a = existing.querySelector("a") || existing;
+		if (existing_a.href !== misskey_share_url()) {
+			existing_a.href = misskey_share_url();
+		}
+		return;
+	}
 
 	const twitter_a = document.querySelector('a[href*="twitter.com/intent"], a[href*="x.com/intent"]');
 	if (twitter_a == null) return;
@@ -60,9 +72,18 @@ function add_misskey_item() {
 	misskey_item.setAttribute("data-misskey-share-item", "1");
 
 	const misskey_a = misskey_item.querySelector("a") || misskey_item;
-	misskey_a.href = `https://misskey-hub.net/ja/share/?text=${encodeURIComponent(share_text)}&visibility=public&localOnly=0&manualInstance=${INSTANCE}`;
+	misskey_a.href = misskey_share_url();
 	misskey_a.target = "_blank";
 	misskey_a.rel = "noopener noreferrer";
+
+	//複製元の計測用クラス・属性が残るとXのクリックとして数えられるので外す
+	for (const class_name of [...misskey_a.classList]) {
+		if (class_name.startsWith("gtm-")) {
+			misskey_a.classList.remove(class_name);
+		}
+	}
+	misskey_a.removeAttribute("data-gtm-category");
+	misskey_a.removeAttribute("data-gtm-label");
 
 	//アイコンをMisskeyのものに差し替える（SVGがあればIMGに置き換える）
 	const icon = document.createElement("IMG");
@@ -79,7 +100,17 @@ function add_misskey_item() {
 	//文字をMisskeyに差し替える
 	replace_text(misskey_a, "Misskey");
 
-	item.parentElement.appendChild(misskey_item);
+	//SNSシェア項目の並びの最後に入れる（末尾に足すと区切り線と
+	//「コレクションを作成」の下に出てしまう）
+	let insert_after = item;
+	const sns_a_list = document.querySelectorAll('a[href*="twitter.com/intent"], a[href*="x.com/intent"], a[href*="facebook.com/sharer"], a[href*="pawoo.net/share"]');
+	for (const sns_a of sns_a_list) {
+		const sns_item = sns_a.closest("li");
+		if (sns_item != null && sns_item.parentElement === item.parentElement) {
+			insert_after = sns_item;
+		}
+	}
+	insert_after.after(misskey_item);
 }
 
 //要素内のテキストノードのうち、X/Twitter等の表示名らしいものを置き換える
